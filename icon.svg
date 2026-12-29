@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#125c48"/><rect x="92" y="92" width="328" height="328" rx="54" fill="#fff"/><path d="M230 142h52v88h88v52h-88v88h-52v-88h-88v-52h88z" fill="#125c48"/><text x="256" y="450" font-family="Arial,sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="#fff">KIPAL</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#16745b"/><stop offset="1" stop-color="#083d35"/></linearGradient></defs>
+<rect width="512" height="512" rx="104" fill="url(#bg)"/>
+<circle cx="256" cy="180" r="112" fill="#fff" opacity=".12"/>
+<path d="M226 88h60v62h62v60h-62v62h-60v-62h-62v-60h62z" fill="#fff"/>
+<rect x="48" y="314" width="416" height="118" rx="28" fill="#fff"/>
+<text x="256" y="365" text-anchor="middle" font-family="Arial,sans-serif" font-size="45" font-weight="800" fill="#0b5744">KAPIL</text>
+<text x="256" y="407" text-anchor="middle" font-family="Arial,sans-serif" font-size="36" font-weight="800" letter-spacing="2" fill="#0b5744">STORE</text>
+</svg>
