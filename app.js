@@ -115,8 +115,35 @@ async function enterApp(session){
 }
 client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){currentRole=null;$('#authPanel').hidden=false;$('#appArea').hidden=true;if(syncChannel){client.removeChannel(syncChannel);syncChannel=null}}});
 $('#authForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('#authEmail').value.trim().toLowerCase();if(!email){$('#authMessage').textContent='सही Gmail ID भरें।';return}const button=$('#loginBtn');button.disabled=true;$('#authMessage').textContent='लॉगिन हो रहा है…';try{const {data,error}=await client.auth.signInWithPassword({email,password:$('#authPassword').value});if(error)throw error;await enterApp(data.session)}catch(error){if(!$('#authMessage').textContent.startsWith('Gmail लॉगिन सफल'))$('#authMessage').textContent='लॉगिन नहीं हुआ: '+(error.message||String(error));}finally{button.disabled=false}});
-$('#signupBtn').addEventListener('click',async()=>{const email=$('#authEmail').value.trim().toLowerCase(),password=$('#authPassword').value;if(!email||!email.includes('@')||password.length<6){$('#authMessage').textContent='सही Gmail ID और कम से कम 6 अक्षर का पासवर्ड भरें।';return}const button=$('#signupBtn');button.disabled=true;$('#authMessage').textContent='Admin अकाउंट बनाया जा रहा है…';try{const {data,error}=await client.auth.signUp({email,password});if(error)throw error;if(data.session){await enterApp(data.session)}else{$('#authMessage').textContent='अकाउंट बन गया। Gmail में सत्यापन लिंक देखें। ईमेल न मिले तो नीचे दोबारा भेजें दबाएँ।';$('#resendEmailBtn').hidden=false}}catch(error){$('#authMessage').textContent='अकाउंट नहीं बना: '+(error.message||String(error))}finally{button.disabled=false}});
-$('#resendEmailBtn').addEventListener('click',async()=>{const email=$('#authEmail').value.trim().toLowerCase();if(!email){$('#authMessage').textContent='पहले वही Gmail ID भरें जिससे अकाउंट बनाया था।';return}const button=$('#resendEmailBtn');button.disabled=true;$('#authMessage').textContent='सत्यापन ईमेल दोबारा भेजा जा रहा है…';try{const {error}=await client.auth.resend({type:'signup',email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;$('#authMessage').textContent='सत्यापन ईमेल दोबारा भेज दिया गया। Gmail के Inbox, Spam और Promotions फ़ोल्डर देखें।';}catch(error){$('#authMessage').textContent='ईमेल दोबारा नहीं भेजा गया: '+(error.message||String(error));}finally{button.disabled=false}});
+const AUTH_COOLDOWN_KEY='kipal-auth-cooldown-until';
+let authCooldownTimer=null;
+function startAuthCooldown(seconds=60){
+  const until=Date.now()+Math.max(1,seconds)*1000;
+  localStorage.setItem(AUTH_COOLDOWN_KEY,String(until));
+  const signup=$('#signupBtn'),resend=$('#resendEmailBtn');
+  if(authCooldownTimer)clearInterval(authCooldownTimer);
+  const tick=()=>{
+    const left=Math.ceil((Number(localStorage.getItem(AUTH_COOLDOWN_KEY)||0)-Date.now())/1000);
+    if(left<=0){
+      clearInterval(authCooldownTimer);authCooldownTimer=null;
+      localStorage.removeItem(AUTH_COOLDOWN_KEY);
+      signup.disabled=false;signup.textContent='पहला Admin अकाउंट बनाएँ / Sign Up';
+      resend.disabled=false;resend.textContent='सत्यापन ईमेल दोबारा भेजें';
+      return;
+    }
+    signup.disabled=true;signup.textContent='कृपया '+left+' सेकंड रुकें';
+    resend.disabled=true;resend.textContent='ईमेल दोबारा भेजें ('+left+' सेकंड)';
+  };
+  tick();authCooldownTimer=setInterval(tick,1000);
+}
+function authRateLimitSeconds(error){
+  const message=String(error?.message||error||'');
+  const match=message.match(/after\\s+(\\d+)\\s+seconds?/i);
+  return match?Math.max(60,Number(match[1])+2):(/security purposes|rate.?limit|too many requests/i.test(message)?60:0);
+}
+$('#signupBtn').addEventListener('click',async()=>{const email=$('#authEmail').value.trim().toLowerCase(),password=$('#authPassword').value;if(!email||!email.includes('@')||password.length<6){$('#authMessage').textContent='सही Gmail ID और कम से कम 6 अक्षर का पासवर्ड भरें।';return}const button=$('#signupBtn');button.disabled=true;$('#authMessage').textContent='Admin अकाउंट बनाया जा रहा है…';try{const {data,error}=await client.auth.signUp({email,password});if(error)throw error;if(data.session){await enterApp(data.session)}else{$('#authMessage').textContent='अकाउंट बन गया। Gmail में सत्यापन लिंक देखें। ईमेल न मिले तो नीचे दोबारा भेजें दबाएँ।';$('#resendEmailBtn').hidden=false}}catch(error){const wait=authRateLimitSeconds(error);if(wait){startAuthCooldown(wait);$('#authMessage').textContent='Supabase की सुरक्षा के कारण कुछ देर रोक लगी है। कृपया '+wait+' सेकंड प्रतीक्षा करें; इस दौरान दोबारा क्लिक न करें।'}else{$('#authMessage').textContent='अकाउंट नहीं बना: '+(error.message||String(error))}}finally{if(!localStorage.getItem(AUTH_COOLDOWN_KEY))button.disabled=false}});
+$('#resendEmailBtn').addEventListener('click',async()=>{const email=$('#authEmail').value.trim().toLowerCase();if(!email){$('#authMessage').textContent='पहले वही Gmail ID भरें जिससे अकाउंट बनाया था।';return}const button=$('#resendEmailBtn');button.disabled=true;$('#authMessage').textContent='सत्यापन ईमेल दोबारा भेजा जा रहा है…';try{const {error}=await client.auth.resend({type:'signup',email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;$('#authMessage').textContent='सत्यापन ईमेल दोबारा भेज दिया गया। Gmail के Inbox, Spam और Promotions फ़ोल्डर देखें।';}catch(error){const wait=authRateLimitSeconds(error);if(wait){startAuthCooldown(wait);$('#authMessage').textContent='सुरक्षा सीमा के कारण ईमेल भेजने पर अस्थायी रोक है। '+wait+' सेकंड प्रतीक्षा करें, फिर एक बार प्रयास करें।'}else{$('#authMessage').textContent='ईमेल दोबारा नहीं भेजा गया: '+(error.message||String(error));}}finally{if(!localStorage.getItem(AUTH_COOLDOWN_KEY))button.disabled=false}});
+if(Number(localStorage.getItem(AUTH_COOLDOWN_KEY)||0)>Date.now())startAuthCooldown(Math.ceil((Number(localStorage.getItem(AUTH_COOLDOWN_KEY))-Date.now())/1000));
 $('#logoutBtn').addEventListener('click',async()=>{await client.auth.signOut()});
 $('#customerForm').addEventListener('submit',e=>{e.preventDefault();const name=$('#customerName').value.trim();if(!name)return;db.customers.push({id:id(),name,phone:$('#customerPhone').value.trim(),village:$('#customerVillage').value.trim(),transactions:[]});$('#customerForm').reset();persist()});
 $('#customers').addEventListener('click',e=>{const open=e.target.closest('[data-open]');if(open){activeId=open.dataset.open;$('#ledgerPanel').hidden=false;renderLedger();$('#ledgerPanel').scrollIntoView({behavior:'smooth',block:'start'});return}const del=e.target.closest('[data-delete-card]');if(del&&currentRole==='admin'){const c=db.customers.find(x=>x.id===del.dataset.deleteCard);if(c&&confirm('क्या '+c.name+' का पूरा खाता और इतिहास डिलीट करना चाहते हैं?')){db.customers=db.customers.filter(x=>x.id!==c.id);if(activeId===c.id){activeId=null;$('#ledgerPanel').hidden=true}persist()}}});
