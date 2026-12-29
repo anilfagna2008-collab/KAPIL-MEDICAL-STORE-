@@ -14,11 +14,80 @@ function totals(){let due=0,paid=0,bal=0;db.customers.forEach(c=>(c.transactions
 function render(){const t=totals();$('#totalDue').textContent=money(t.due);$('#totalPaid').textContent=money(t.paid);$('#totalBalance').textContent=money(t.bal);const q=$('#search').value.trim().toLowerCase();const list=db.customers.filter(c=>[c.name,c.phone,c.village].some(v=>String(v||'').toLowerCase().includes(q)));$('#customers').innerHTML=list.length?list.map(c=>{const b=balance(c);return '<div class="customer"><div><strong>'+esc(c.name)+'</strong><small>'+(c.phone?esc(c.phone)+' · ':'')+(c.village?esc(c.village)+' · ':'')+(c.transactions||[]).length+' लेन-देन</small></div><div class="right"><div class="amount">'+money(b)+'</div><small>बकाया</small></div><div class="customer-actions"><button data-open="'+c.id+'">खाता खोलें</button><button class="danger admin-only" data-delete-card="'+c.id+'">डिलीट</button></div></div>'}).join(''):'<div class="empty">अभी कोई परिवार खाता नहीं है। पहला खाता जोड़ें।</div>';if(activeId)renderLedger();applyRole()}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function applyRole(){document.querySelectorAll('.admin-only').forEach(x=>x.hidden=currentRole!=='admin')}
-async function persist(){localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(PENDING_KEY,'1');render();if(!navigator.onLine||!client.auth.getSession){setStatus('ऑफलाइन — डिवाइस में सेव');return}await syncPending()}
-async function syncPending(){if(syncBusy||!navigator.onLine)return;const {data:{session}}=await client.auth.getSession();if(!session){setStatus('लॉगिन आवश्यक');return}syncBusy=true;setStatus('डेटा सिंक हो रहा है…');try{const {error}=await client.rpc('save_store_data',{p_data:db,p_device_id:currentDevice});if(error)throw error;localStorage.removeItem(PENDING_KEY);setStatus('सिंक पूरा · ऑनलाइन')}catch(e){setStatus('सिंक नहीं हुआ: '+(e.message||'जाँच करें'));}finally{syncBusy=false}}
-async function pullRemote(){const {data,error}=await client.from('shared_store').select('data,initialized,updated_at').eq('id',1).single();if(error)throw error;if(!data.initialized&&currentRole==='admin'&&db.customers.length){await syncPending();return}if(data.initialized){db=data.data&&Array.isArray(data.data.customers)?data.data:{customers:[]};localStorage.setItem(KEY,JSON.stringify(db));localStorage.removeItem(PENDING_KEY);activeId=null;$('#ledgerPanel').hidden=true;render()}else{db={customers:[]};localStorage.setItem(KEY,JSON.stringify(db))}setStatus('सिंक पूरा · ऑनलाइन')}
-function subscribe(){if(syncChannel)client.removeChannel(syncChannel);syncChannel=client.channel('shared-store-changes').on('postgres_changes',{event:'UPDATE',schema:'public',table:'shared_store',filter:'id=eq.1'},payload=>{if(payload.new&&payload.new.initialized){db=payload.new.data||{customers:[]};localStorage.setItem(KEY,JSON.stringify(db));localStorage.removeItem(PENDING_KEY);activeId=null;$('#ledgerPanel').hidden=true;render();setStatus('दूसरे डिवाइस से अपडेट मिला')}}).subscribe()}
-async function enterApp(session){try{const {data,error}=await client.rpc('register_store_device',{p_device_id:currentDevice});if(error)throw error;const row=Array.isArray(data)?data[0]:data;currentRole=row.role;$('#userRole').textContent=currentRole==='admin'?'Admin (डिवाइस 1)':'Staff (डिवाइस 2)';$('#authPanel').hidden=true;$('#appArea').hidden=false;render();await pullRemote();subscribe();}catch(e){await client.auth.signOut();$('#authMessage').textContent='डिवाइस रजिस्ट्रेशन असफल: '+(e.message||'इस ऐप के लिए केवल 2 डिवाइस की अनुमति है।');$('#authPanel').hidden=false;$('#appArea').hidden=true}}
+function mergeStoreData(remote,local){
+  const result={customers:[]},map=new Map();
+  for(const c of [...(remote?.customers||[]),...(local?.customers||[])]){
+    if(!c||!c.id)continue;
+    const previous=map.get(c.id);
+    if(!previous){map.set(c.id,{...c,transactions:[...(c.transactions||[])]});continue}
+    const tx=new Map();
+    for(const t of [...(previous.transactions||[]),...(c.transactions||[])])if(t&&t.id)tx.set(t.id,t);
+    map.set(c.id,{...previous,...c,transactions:[...tx.values()]});
+  }
+  result.customers=[...map.values()];
+  return result;
+}
+async function persist(){
+  localStorage.setItem(KEY,JSON.stringify(db));
+  localStorage.setItem(PENDING_KEY,'1');
+  render();
+  if(!navigator.onLine){setStatus('ऑफलाइन — सेव है, इंटरनेट आते ही सिंक होगा');return}
+  await syncPending();
+}
+async function syncPending(){
+  if(syncBusy||!navigator.onLine)return;
+  const {data:{session}}=await client.auth.getSession();
+  if(!session){setStatus('लॉगिन आवश्यक');return}
+  syncBusy=true;setStatus('डेटा सिंक हो रहा है…');
+  try{
+    const {data:remote,error:readError}=await client.from('shared_store').select('data,initialized').eq('id',1).single();
+    if(readError)throw readError;
+    if(remote.initialized)db=mergeStoreData(remote.data,db);
+    localStorage.setItem(KEY,JSON.stringify(db));
+    const {error}=await client.rpc('save_store_data',{p_data:db,p_device_id:currentDevice});
+    if(error)throw error;
+    localStorage.removeItem(PENDING_KEY);
+    render();
+    setStatus('सिंक पूरा · ऑनलाइन');
+  }catch(e){setStatus('सिंक नहीं हुआ: '+(e.message||'जाँच करें'))}
+  finally{syncBusy=false}
+}
+async function pullRemote(){
+  const {data,error}=await client.from('shared_store').select('data,initialized,updated_at').eq('id',1).single();
+  if(error)throw error;
+  if(data.initialized){
+    if(localStorage.getItem(PENDING_KEY)){
+      db=mergeStoreData(data.data,db);
+      localStorage.setItem(KEY,JSON.stringify(db));
+      await syncPending();
+    }else{
+      db=data.data&&Array.isArray(data.data.customers)?data.data:{customers:[]};
+      localStorage.setItem(KEY,JSON.stringify(db));
+      render();
+    }
+  }else if(currentRole==='admin'&&db.customers.length){
+    await syncPending();
+  }else{
+    db={customers:[]};localStorage.setItem(KEY,JSON.stringify(db));render();
+  }
+  setStatus('सिंक पूरा · ऑनलाइन');
+}
+function subscribe(){
+  if(syncChannel)client.removeChannel(syncChannel);
+  syncChannel=client.channel('shared-store-changes').on('postgres_changes',{event:'UPDATE',schema:'public',table:'shared_store',filter:'id=eq.1'},payload=>{
+    if(!payload.new||!payload.new.initialized)return;
+    if(localStorage.getItem(PENDING_KEY)){
+      db=mergeStoreData(payload.new.data||{customers:[]},db);
+      localStorage.setItem(KEY,JSON.stringify(db));
+      syncPending();
+    }else{
+      db=payload.new.data||{customers:[]};
+      localStorage.setItem(KEY,JSON.stringify(db));
+      activeId=null;$('#ledgerPanel').hidden=true;render();
+      setStatus('दूसरे डिवाइस से अपडेट मिला');
+    }
+  }).subscribe();
+}
 client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){currentRole=null;$('#authPanel').hidden=false;$('#appArea').hidden=true;if(syncChannel){client.removeChannel(syncChannel);syncChannel=null}}});
 $('#authForm').addEventListener('submit',async e=>{e.preventDefault();$('#authMessage').textContent='लॉगिन हो रहा है…';const {data,error}=await client.auth.signInWithPassword({email:$('#authEmail').value.trim(),password:$('#authPassword').value});if(error){$('#authMessage').textContent=error.message;return}await enterApp(data.session)});
 $('#signupBtn').addEventListener('click',async()=>{const email=$('#authEmail').value.trim(),password=$('#authPassword').value;if(!email||password.length<6){$('#authMessage').textContent='ईमेल और कम से कम 6 अक्षर का पासवर्ड भरें।';return}$('#authMessage').textContent='अकाउंट बनाया जा रहा है…';const {data,error}=await client.auth.signUp({email,password});if(error){$('#authMessage').textContent=error.message;return}if(data.session){await enterApp(data.session)}else{$('#authMessage').textContent='अकाउंट बन गया। ईमेल सत्यापन पूरा करें, फिर लॉगिन करें। Supabase में Email confirmation बंद हो तो तुरंत लॉगिन होगा।'}});
@@ -33,7 +102,10 @@ $('#closeLedger').addEventListener('click',()=>{activeId=null;$('#ledgerPanel').
 $('#deleteCustomer').addEventListener('click',()=>{const c=current();if(!c||currentRole!=='admin')return;if(confirm('क्या आप '+c.name+' का पूरा खाता और सभी उधार/जमा लेन-देन हमेशा के लिए डिलीट करना चाहते हैं?')){db.customers=db.customers.filter(x=>x.id!==activeId);activeId=null;$('#ledgerPanel').hidden=true;persist()}});
 $('#backupBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'KIPAL MEDICAL STORE',version:2,exportedAt:new Date().toISOString(),data:db},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kipal-medical-store-backup.json';a.click();URL.revokeObjectURL(a.href)});
 $('#restoreInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text()),next=x.data||x;if(!Array.isArray(next.customers))throw Error('गलत फाइल');if(confirm('मौजूदा डेटा की जगह बैकअप डेटा लाएँ और दोनों डिवाइस पर सिंक करें?')){db=next;activeId=null;$('#ledgerPanel').hidden=true;await persist();alert('बैकअप सेव और सिंक के लिए भेज दिया गया।')}}catch{alert('यह सही बैकअप JSON फाइल नहीं है।')}e.target.value=''});
-window.addEventListener('online',()=>{if($('#appArea').hidden===false)syncPending()});window.addEventListener('offline',()=>setStatus('ऑफलाइन — बदलाव डिवाइस में सेव'));
+window.addEventListener('online',async()=>{if($('#appArea').hidden===false){try{await pullRemote();subscribe();if(localStorage.getItem(PENDING_KEY))await syncPending()}catch(e){setStatus('दोबारा सिंक नहीं हुआ: '+(e.message||'इंटरनेट जाँचें'))}}});
+window.addEventListener('offline',()=>setStatus('ऑफलाइन — बदलाव डिवाइस में सेव, इंटरनेट आते ही सिंक होगा'));
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&navigator.onLine&&!$('#appArea').hidden){try{if(localStorage.getItem(PENDING_KEY))await syncPending();else await pullRemote()}catch(e){setStatus('सिंक जाँच नहीं हो सकी')}}});
+setInterval(()=>{if(navigator.onLine&&!$('#appArea').hidden&&!syncBusy){if(localStorage.getItem(PENDING_KEY))syncPending();else pullRemote().catch(()=>{})}},15000);
 let swRegistration=null,refreshingAfterUpdate=false;
 function showUpdateButton(){const b=$('#updateBtn');if(b)b.hidden=false}
 if('serviceWorker'in navigator){
