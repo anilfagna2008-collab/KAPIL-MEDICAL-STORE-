@@ -1,12 +1,25 @@
--- KIPAL MEDICAL STORE: two-device shared sync
+-- KIPAL MEDICAL STORE: one Admin account on exactly two devices
 create table if not exists public.store_devices (
   slot integer primary key check (slot in (1,2)),
-  user_id uuid unique,
+  user_id uuid,
   device_id text unique,
-  role text not null check (role in ('admin','staff'))
+  role text not null default 'admin' check (role in ('admin','staff'))
 );
-insert into public.store_devices(slot,role) values (1,'admin'),(2,'staff')
+alter table public.store_devices drop constraint if exists store_devices_user_id_key;
+insert into public.store_devices(slot,role) values (1,'admin'),(2,'admin')
 on conflict (slot) do nothing;
+
+-- If an earlier setup used a separate Staff account, free slot 2 so the
+-- same Admin account can register the second device. Keep slot 1 unchanged.
+update public.store_devices s2
+set user_id=null, device_id=null, role='admin'
+where s2.slot=2
+and exists (
+  select 1 from public.store_devices s1
+  where s1.slot=1 and s1.user_id is not null
+    and s2.user_id is distinct from s1.user_id
+);
+update public.store_devices set role='admin';
 
 create table if not exists public.shared_store (
   id integer primary key check (id=1),
@@ -38,24 +51,43 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare uid uuid := auth.uid(); existing public.store_devices%rowtype; free_slot integer;
+declare
+  uid uuid := auth.uid();
+  existing public.store_devices%rowtype;
+  free_slot integer;
 begin
   if uid is null then raise exception 'Please log in first'; end if;
-  if p_device_id is null or length(p_device_id) < 20 then raise exception 'Invalid device registration'; end if;
-  select * into existing from public.store_devices where user_id=uid;
+  if p_device_id is null or length(p_device_id) < 20 then
+    raise exception 'Invalid device registration';
+  end if;
+
+  perform 1 from public.store_devices for update;
+
+  select * into existing from public.store_devices
+  where user_id=uid and device_id=p_device_id;
   if found then
-    if existing.device_id <> p_device_id then raise exception 'This account is already linked to another device'; end if;
-    return query select existing.slot, existing.role; return;
+    return query select existing.slot, 'admin'::text;
+    return;
   end if;
+
   if exists(select 1 from public.store_devices where device_id=p_device_id) then
-    raise exception 'This device is already registered to another account';
+    raise exception 'This device is already registered';
   end if;
+
+  if exists(select 1 from public.store_devices where user_id is not null and user_id<>uid) then
+    raise exception 'Only the single Admin account can use these two devices';
+  end if;
+
   select d.slot into free_slot from public.store_devices d
-  where d.user_id is null order by d.slot for update skip locked limit 1;
-  if free_slot is null then raise exception 'Only two devices are allowed. Both device slots are occupied.'; end if;
-  update public.store_devices d set user_id=uid, device_id=p_device_id
+  where d.user_id is null order by d.slot limit 1;
+  if free_slot is null then
+    raise exception 'Both allowed device slots are already registered';
+  end if;
+
+  update public.store_devices d
+  set user_id=uid, device_id=p_device_id, role='admin'
   where d.slot=free_slot;
-  return query select d.slot,d.role from public.store_devices d where d.slot=free_slot;
+  return query select free_slot, 'admin'::text;
 end;
 $$;
 
