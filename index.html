@@ -9,13 +9,7 @@
 <body>
 <header class="top"><div><div class="eyebrow">STORE MANAGEMENT</div><h1>KIPAL MEDICAL STORE</h1><p>परिवार खाता और दैनिक लेन-देन</p></div><div class="header-actions"><span id="online" class="status">ऑफलाइन तैयार</span><button id="updateBtn" class="update-btn" hidden>ऐप अपडेट करें</button></div></header>
 <main>
-<section id="authPanel" class="card auth-panel">
-<h2>KIPAL STORE लॉगिन</h2><p>एक ही Gmail Admin अकाउंट · अधिकतम 2 डिवाइस</p>
-<form id="authForm" class="auth-form"><label>Gmail ID<input id="authEmail" type="email" inputmode="email" autocomplete="username" required placeholder="अपनी Gmail ID भरें"></label><label>पासवर्ड<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="कम से कम 6 अक्षर"></label><div class="auth-actions" style="display:grid;grid-template-columns:1fr;gap:12px"><button type="submit" id="loginBtn" style="display:block;width:100%">लॉगिन / Sign In</button><button type="button" id="signupBtn" class="secondary" style="display:block;width:100%;min-height:48px;font-weight:700">पहला Admin अकाउंट बनाएँ / Sign Up</button></div></form><p id="authMessage" class="auth-message">पहले डिवाइस पर Gmail ID और पासवर्ड से एक Admin अकाउंट बनाएँ। दूसरे डिवाइस पर उसी Gmail ID और पासवर्ड से लॉगिन करें।</p>
-<button type="button" id="resendEmailBtn" class="secondary" hidden style="width:100%;margin-top:8px">सत्यापन ईमेल दोबारा भेजें</button>
-</section>
-<div id="appArea" hidden>
-<section class="toolbar card account-toolbar"><span>लॉगिन: <strong id="userRole">—</strong></span><span id="syncStatus">सिंक की प्रतीक्षा…</span><button id="logoutBtn" class="secondary">लॉगआउट</button></section>
+<div id="appArea">
 <section class="toolbar card"><label>यूज़र भूमिका<select id="role"><option value="admin">Admin</option><option value="staff">Staff</option></select></label><button id="installBtn" class="secondary">📲 ऐप इंस्टॉल करें</button><button id="backupBtn" class="secondary admin-only">बैकअप डाउनलोड</button><label class="restore admin-only">बैकअप वापस लाएँ<input id="restoreInput" type="file" accept="application/json"></label></section>
 <section class="stats">
 <div class="stat card"><span>कुल उधार</span><strong id="totalDue">₹0.00</strong></div>
@@ -39,10 +33,9 @@
 </form>
 <h3>लेन-देन इतिहास</h3><div id="transactions" class="transactions"></div>
 </section>
-<p class="notice">डेटा सुरक्षित रखने के लिए नियमित बैकअप डाउनलोड करें। ऑनलाइन रहने पर बदलाव जुड़े हुए डिवाइसों में सिंक होते हैं।</p>
+<p class="notice">यह ऐप बिना लॉगिन चलता है। डेटा केवल इसी मोबाइल/ब्राउज़र में सेव होता है। डेटा सुरक्षित रखने के लिए नियमित बैकअप डाउनलोड करें।</p>
 </div>
 </main>
 <footer> KIPAL MEDICAL STORE · Offline-first PWA</footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
-<script src="app.js?v=20261229-4"></script>
+<script src="app.js?v=20261229-5"></script>
 </body></html>
