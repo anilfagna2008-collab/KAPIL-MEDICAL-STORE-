@@ -88,9 +88,34 @@ function subscribe(){
     }
   }).subscribe();
 }
+async function enterApp(session){
+  if(!session)throw new Error('लॉगिन सत्र नहीं मिला। दोबारा लॉगिन करें।');
+  $('#authPanel').hidden=true;
+  $('#appArea').hidden=false;
+  $('#role').value='admin';
+  $('#role').disabled=true;
+  $('#role').closest('label').hidden=true;
+  try{
+    const {data:device,error:deviceError}=await client.rpc('register_store_device',{p_device_id:currentDevice});
+    if(deviceError)throw deviceError;
+    currentRole='admin';
+    const slot=device&&device[0]?device[0].slot:'?';
+    $('#userRole').textContent='Admin (डिवाइस '+slot+')';
+    applyRole();
+    await pullRemote();
+    subscribe();
+    $('#authMessage').textContent='';
+  }catch(error){
+    $('#appArea').hidden=true;
+    $('#authPanel').hidden=false;
+    const message=error&&error.message?error.message:String(error);
+    $('#authMessage').textContent='Gmail लॉगिन सफल है, लेकिन Admin डिवाइस सेटअप पूरा नहीं हुआ: '+message+'। Supabase में supabase-setup.sql चलाना आवश्यक हो सकता है।';
+    throw error;
+  }
+}
 client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){currentRole=null;$('#authPanel').hidden=false;$('#appArea').hidden=true;if(syncChannel){client.removeChannel(syncChannel);syncChannel=null}}});
-$('#authForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('#authEmail').value.trim().toLowerCase();if(!email){$('#authMessage').textContent='सही Gmail ID भरें।';return}$('#authMessage').textContent='लॉगिन हो रहा है…';const {data,error}=await client.auth.signInWithPassword({email,password:$('#authPassword').value});if(error){$('#authMessage').textContent='लॉगिन नहीं हुआ: '+error.message;return}await enterApp(data.session)});
-$('#signupBtn').addEventListener('click',async()=>{const email=$('#authEmail').value.trim().toLowerCase(),password=$('#authPassword').value;if(!email||!email.includes('@')||password.length<6){$('#authMessage').textContent='सही Gmail ID और कम से कम 6 अक्षर का पासवर्ड भरें।';return}$('#authMessage').textContent='Admin अकाउंट बनाया जा रहा है…';const {data,error}=await client.auth.signUp({email,password});if(error){$('#authMessage').textContent='अकाउंट नहीं बना: '+error.message;return}if(data.session){await enterApp(data.session)}else{$('#authMessage').textContent='अकाउंट बन गया। यदि Email confirmation चालू है, तो Gmail में आए सत्यापन लिंक पर क्लिक करें, फिर इसी Gmail ID और पासवर्ड से लॉगिन करें।'}});
+$('#authForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('#authEmail').value.trim().toLowerCase();if(!email){$('#authMessage').textContent='सही Gmail ID भरें।';return}const button=$('#loginBtn');button.disabled=true;$('#authMessage').textContent='लॉगिन हो रहा है…';try{const {data,error}=await client.auth.signInWithPassword({email,password:$('#authPassword').value});if(error)throw error;await enterApp(data.session)}catch(error){if(!$('#authMessage').textContent.startsWith('Gmail लॉगिन सफल'))$('#authMessage').textContent='लॉगिन नहीं हुआ: '+(error.message||String(error));}finally{button.disabled=false}});
+$('#signupBtn').addEventListener('click',async()=>{const email=$('#authEmail').value.trim().toLowerCase(),password=$('#authPassword').value;if(!email||!email.includes('@')||password.length<6){$('#authMessage').textContent='सही Gmail ID और कम से कम 6 अक्षर का पासवर्ड भरें।';return}const button=$('#signupBtn');button.disabled=true;$('#authMessage').textContent='Admin अकाउंट बनाया जा रहा है…';try{const {data,error}=await client.auth.signUp({email,password});if(error)throw error;if(data.session){await enterApp(data.session)}else{$('#authMessage').textContent='अकाउंट बन गया। Gmail में आए सत्यापन लिंक पर क्लिक करें, फिर इसी Gmail ID और पासवर्ड से लॉगिन करें।'}}catch(error){$('#authMessage').textContent='अकाउंट नहीं बना: '+(error.message||String(error))}finally{button.disabled=false}});
 $('#logoutBtn').addEventListener('click',async()=>{await client.auth.signOut()});
 $('#customerForm').addEventListener('submit',e=>{e.preventDefault();const name=$('#customerName').value.trim();if(!name)return;db.customers.push({id:id(),name,phone:$('#customerPhone').value.trim(),village:$('#customerVillage').value.trim(),transactions:[]});$('#customerForm').reset();persist()});
 $('#customers').addEventListener('click',e=>{const open=e.target.closest('[data-open]');if(open){activeId=open.dataset.open;$('#ledgerPanel').hidden=false;renderLedger();$('#ledgerPanel').scrollIntoView({behavior:'smooth',block:'start'});return}const del=e.target.closest('[data-delete-card]');if(del&&currentRole==='admin'){const c=db.customers.find(x=>x.id===del.dataset.deleteCard);if(c&&confirm('क्या '+c.name+' का पूरा खाता और इतिहास डिलीट करना चाहते हैं?')){db.customers=db.customers.filter(x=>x.id!==c.id);if(activeId===c.id){activeId=null;$('#ledgerPanel').hidden=true}persist()}}});
