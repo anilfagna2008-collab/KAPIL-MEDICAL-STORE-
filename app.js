@@ -34,7 +34,49 @@ $('#deleteCustomer').addEventListener('click',()=>{const c=current();if(!c||curr
 $('#backupBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'KIPAL MEDICAL STORE',version:2,exportedAt:new Date().toISOString(),data:db},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kipal-medical-store-backup.json';a.click();URL.revokeObjectURL(a.href)});
 $('#restoreInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text()),next=x.data||x;if(!Array.isArray(next.customers))throw Error('गलत फाइल');if(confirm('मौजूदा डेटा की जगह बैकअप डेटा लाएँ और दोनों डिवाइस पर सिंक करें?')){db=next;activeId=null;$('#ledgerPanel').hidden=true;await persist();alert('बैकअप सेव और सिंक के लिए भेज दिया गया।')}}catch{alert('यह सही बैकअप JSON फाइल नहीं है।')}e.target.value=''});
 window.addEventListener('online',()=>{if($('#appArea').hidden===false)syncPending()});window.addEventListener('offline',()=>setStatus('ऑफलाइन — बदलाव डिवाइस में सेव'));
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+let swRegistration=null,refreshingAfterUpdate=false;
+function showUpdateButton(){const b=$('#updateBtn');if(b)b.hidden=false}
+if('serviceWorker'in navigator){
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(refreshingAfterUpdate)return;
+    refreshingAfterUpdate=true;
+    window.location.reload();
+  });
+  window.addEventListener('load',async()=>{
+    try{
+      swRegistration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+      const checkWaiting=()=>{
+        if(swRegistration.waiting&&navigator.serviceWorker.controller)showUpdateButton();
+      };
+      checkWaiting();
+      swRegistration.addEventListener('updatefound',()=>{
+        const installing=swRegistration.installing;
+        if(!installing)return;
+        installing.addEventListener('statechange',()=>{
+          if(installing.state==='installed'){
+            if(navigator.serviceWorker.controller)showUpdateButton();
+            else installing.postMessage({type:'SKIP_WAITING'});
+          }
+        });
+      });
+      document.addEventListener('visibilitychange',()=>{
+        if(document.visibilityState==='visible')swRegistration.update().catch(()=>{});
+      });
+      swRegistration.update().catch(()=>{});
+    }catch(e){console.warn('App update check failed',e)}
+  });
+}
+$('#updateBtn').addEventListener('click',()=>{
+  if(swRegistration&&swRegistration.waiting){
+    $('#updateBtn').textContent='अपडेट हो रहा है…';
+    swRegistration.waiting.postMessage({type:'SKIP_WAITING'});
+  }else if(swRegistration){
+    swRegistration.update().then(()=>{
+      if(swRegistration.waiting)showUpdateButton();
+      else alert('आपका ऐप पहले से अपडेट है।');
+    }).catch(()=>alert('अपडेट जाँच नहीं हो सकी। इंटरनेट जाँचें।'));
+  }
+});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('#installBtn').hidden=false});
 $('#installBtn').addEventListener('click',async()=>{if(deferredInstall){deferredInstall.prompt();const choice=await deferredInstall.userChoice;deferredInstall=null;if(choice.outcome==='accepted')$('#installBtn').hidden=true;return}alert('Android: Chrome के ⋮ मेन्यू से Install app या Add to Home screen चुनें।')});
 window.addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;deferredInstall=null});
