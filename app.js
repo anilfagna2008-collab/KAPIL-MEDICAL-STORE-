@@ -119,7 +119,7 @@ if('serviceWorker'in navigator){
     try{
       swRegistration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
       const checkWaiting=()=>{
-        if(swRegistration.waiting&&navigator.serviceWorker.controller)showUpdateButton();
+        if(swRegistration.waiting)swRegistration.waiting.postMessage({type:'SKIP_WAITING'});
       };
       checkWaiting();
       swRegistration.addEventListener('updatefound',()=>{
@@ -127,8 +127,7 @@ if('serviceWorker'in navigator){
         if(!installing)return;
         installing.addEventListener('statechange',()=>{
           if(installing.state==='installed'){
-            if(navigator.serviceWorker.controller)showUpdateButton();
-            else installing.postMessage({type:'SKIP_WAITING'});
+            installing.postMessage({type:'SKIP_WAITING'});
           }
         });
       });
