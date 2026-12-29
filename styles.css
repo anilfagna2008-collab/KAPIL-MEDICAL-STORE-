@@ -2,3 +2,5 @@
 .danger{background:#b42318;color:#fff}.ledger-actions{display:flex;gap:8px;flex-wrap:wrap}.inline-form{grid-template-columns:1.3fr 1fr 1fr auto}@media(max-width:650px){.inline-form{grid-template-columns:1fr}.transaction-form{grid-template-columns:1fr}}
 
 .customer-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.customer-actions button{padding:9px 11px}.danger{background:#b42318;color:#fff}
+
+.auth-panel{max-width:520px;margin:22px auto}.auth-panel h2{margin-top:0}.auth-form{display:grid;gap:12px}.auth-form label{display:grid;gap:6px;font-weight:600}.auth-form input{width:100%;padding:12px;border:1px solid #cbd8d2;border-radius:9px;font:inherit}.auth-actions{display:flex;gap:10px;flex-wrap:wrap}.auth-message{color:#52665e;font-size:.92rem;overflow-wrap:anywhere}.account-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}button.danger{background:#b42318;color:#fff}[hidden]{display:none!important}

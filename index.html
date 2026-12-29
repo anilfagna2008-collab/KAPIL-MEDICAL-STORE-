@@ -2,13 +2,19 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#125c48"><meta name="description" content="KIPAL MEDICAL STORE family ledger and daily account PWA">
+<meta name="theme-color" content="#125c48"><meta name="description" content="KIPAL MEDICAL STORE shared family ledger with two-device sync">
 <link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css">
 <title>KIPAL MEDICAL STORE</title>
 </head>
 <body>
 <header class="top"><div><div class="eyebrow">STORE MANAGEMENT</div><h1>KIPAL MEDICAL STORE</h1><p>परिवार खाता और दैनिक लेन-देन</p></div><span id="online" class="status">ऑफलाइन तैयार</span></header>
 <main>
+<section id="authPanel" class="card auth-panel">
+<h2>KIPAL STORE लॉगिन</h2><p>केवल 2 रजिस्टर्ड डिवाइस: Admin और Staff</p>
+<form id="authForm" class="auth-form"><label>ईमेल<input id="authEmail" type="email" autocomplete="username" required placeholder="ईमेल"></label><label>पासवर्ड<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="कम से कम 6 अक्षर"></label><div class="auth-actions"><button type="submit" id="loginBtn">लॉगिन</button><button type="button" id="signupBtn" class="secondary">पहला/दूसरा अकाउंट बनाएँ</button></div></form><p id="authMessage" class="auth-message">दोनों डिवाइस पर अलग-अलग ईमेल अकाउंट बनाएँ। पहले अकाउंट को Admin और दूसरे को Staff की भूमिका मिलेगी।</p>
+</section>
+<div id="appArea" hidden>
+<section class="toolbar card account-toolbar"><span>लॉगिन: <strong id="userRole">—</strong></span><span id="syncStatus">सिंक की प्रतीक्षा…</span><button id="logoutBtn" class="secondary">लॉगआउट</button></section>
 <section class="toolbar card"><label>यूज़र भूमिका<select id="role"><option value="admin">Admin</option><option value="staff">Staff</option></select></label><button id="installBtn" class="secondary">📲 ऐप इंस्टॉल करें</button><button id="backupBtn" class="secondary admin-only">बैकअप डाउनलोड</button><label class="restore admin-only">बैकअप वापस लाएँ<input id="restoreInput" type="file" accept="application/json"></label></section>
 <section class="stats">
 <div class="stat card"><span>कुल उधार</span><strong id="totalDue">₹0.00</strong></div>
@@ -33,7 +39,9 @@
 <h3>लेन-देन इतिहास</h3><div id="transactions" class="transactions"></div>
 </section>
 <p class="notice">डेटा इसी डिवाइस और इसी ब्राउज़र में सेव होता है। दूसरे मोबाइल पर अपने-आप सिंक नहीं होगा। नियमित बैकअप डाउनलोड करें।</p>
+</div>
 </main>
 <footer> KIPAL MEDICAL STORE · Offline-first PWA</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 </body></html>
