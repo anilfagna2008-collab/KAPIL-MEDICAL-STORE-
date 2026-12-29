@@ -12,6 +12,7 @@
 <section id="authPanel" class="card auth-panel">
 <h2>KIPAL STORE लॉगिन</h2><p>एक ही Gmail Admin अकाउंट · अधिकतम 2 डिवाइस</p>
 <form id="authForm" class="auth-form"><label>Gmail ID<input id="authEmail" type="email" inputmode="email" autocomplete="username" required placeholder="अपनी Gmail ID भरें"></label><label>पासवर्ड<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="कम से कम 6 अक्षर"></label><div class="auth-actions" style="display:grid;grid-template-columns:1fr;gap:12px"><button type="submit" id="loginBtn" style="display:block;width:100%">लॉगिन / Sign In</button><button type="button" id="signupBtn" class="secondary" style="display:block;width:100%;min-height:48px;font-weight:700">पहला Admin अकाउंट बनाएँ / Sign Up</button></div></form><p id="authMessage" class="auth-message">पहले डिवाइस पर Gmail ID और पासवर्ड से एक Admin अकाउंट बनाएँ। दूसरे डिवाइस पर उसी Gmail ID और पासवर्ड से लॉगिन करें।</p>
+<button type="button" id="resendEmailBtn" class="secondary" hidden style="width:100%;margin-top:8px">सत्यापन ईमेल दोबारा भेजें</button>
 </section>
 <div id="appArea" hidden>
 <section class="toolbar card account-toolbar"><span>लॉगिन: <strong id="userRole">—</strong></span><span id="syncStatus">सिंक की प्रतीक्षा…</span><button id="logoutBtn" class="secondary">लॉगआउट</button></section>
@@ -43,5 +44,5 @@
 </main>
 <footer> KIPAL MEDICAL STORE · Offline-first PWA</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
-<script src="app.js?v=20261229-2"></script>
+<script src="app.js?v=20261229-3"></script>
 </body></html>
