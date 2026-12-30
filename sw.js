@@ -1,4 +1,4 @@
-const CACHE='kipal-store-pwa-v13';
+const CACHE='kipal-store-pwa-v14';
 const FILES=['./','./index.html','./styles.css','./app.js','./manifest.json','./icon.svg?v=2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
 self.addEventListener('message',e=>{if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting()});
