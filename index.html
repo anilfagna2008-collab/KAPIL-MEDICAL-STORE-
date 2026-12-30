@@ -28,7 +28,7 @@
 <form id="transactionForm" class="transaction-form">
 <label>लेन-देन का प्रकार<select id="txType"><option value="udhaar">उधार (बकाया बढ़ेगा)</option><option value="jama">जमा (बकाया घटेगा)</option></select></label>
 <label>राशि (₹)<input id="txAmount" type="number" min="0.01" step="0.01" required placeholder="राशि"></label>
-<label>गाँव का नाम<input id="txVillage" maxlength="80" placeholder="गाँव"></label><label>विवरण (वैकल्पिक)<input id="txNote" maxlength="120" placeholder="दवा / भुगतान आदि"></label>
+<label>दवा किसने ली? (नाम)<input id="txTakenBy" maxlength="80" placeholder="जिस सदस्य ने दवा ली"></label><label>गाँव का नाम<input id="txVillage" maxlength="80" placeholder="गाँव"></label><label>विवरण (वैकल्पिक)<input id="txNote" maxlength="120" placeholder="दवा / भुगतान आदि"></label>
 <button type="submit">लेन-देन सेव करें</button>
 </form>
 <h3>लेन-देन इतिहास</h3><div id="transactions" class="transactions"></div>
@@ -37,5 +37,5 @@
 </div>
 </main>
 <footer> KAPIL MEDICAL STORE, SAKARGHATA · Offline-first PWA</footer>
-<script src="app.js?v=20261229-6"></script>
+<script src="app.js?v=20261230-1"></script>
 </body></html>
